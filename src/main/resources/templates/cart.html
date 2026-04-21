@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Cart – ShopLite</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a class="nav-brand" href="/"><span>🛍️</span> ShopLite</a>
+    <div class="nav-links">
+      <a class="nav-link" href="/">Products</a>
+      <a class="nav-link active" href="/cart">Cart</a>
+      <a class="nav-link" href="/orders">Orders</a>
+    </div>
+    <div class="nav-right">
+      <span class="role-badge" style="background:#eff6ff;color:#2563eb;">CUSTOMER</span>
+      <span style="font-size:13px;color:var(--text-muted);" sec:authentication="name"></span>
+      <form th:action="@{/logout}" method="post" style="display:inline;">
+        <button class="btn-logout" type="submit">Sign out</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+<div class="page-wrap main-content">
+  <div class="page-header">
+    <div>
+      <div class="page-title">🛒 Your Cart</div>
+      <div class="page-subtitle"
+           th:text="${cartItems != null ? cartItems.size() + ' item(s)' : '0 items'}"></div>
+    </div>
+    <div class="page-header-actions">
+      <a class="btn btn-ghost btn-sm" href="/">← Continue Shopping</a>
+    </div>
+  </div>
+
+  <!-- Empty cart -->
+  <div th:if="${cartItems == null or cartItems.size() == 0}" class="empty-state">
+    <div class="empty-icon">🛒</div>
+    <div class="empty-title">Your cart is empty</div>
+    <div style="margin-bottom:20px;">Browse products and add them here</div>
+    <a class="btn btn-primary" href="/">Browse Products</a>
+  </div>
+
+  <!-- Cart with items -->
+  <div th:if="${cartItems != null and cartItems.size() > 0}" class="cart-layout">
+    <!-- Items list -->
+    <div class="card" style="overflow:hidden;">
+      <div th:each="item : ${cartItems}" class="cart-item">
+        <div class="cart-thumb">
+          <img th:if="${item.product.imageUrl != null and !item.product.imageUrl.isEmpty()}"
+               th:src="${item.product.imageUrl}" alt="img"
+               style="width:100%;height:100%;object-fit:cover;border-radius:10px;"/>
+          <span th:unless="${item.product.imageUrl != null and !item.product.imageUrl.isEmpty()}">📦</span>
+        </div>
+        <div class="cart-item-info">
+          <div class="cart-item-name" th:text="${item.product.name}"></div>
+          <div class="cart-item-price">
+            ₹<span th:text="${#numbers.formatDecimal(item.product.price,1,'COMMA',2,'POINT')}"></span>
+            × <span th:text="${item.quantity}"></span>
+          </div>
+        </div>
+        <span class="cart-item-subtotal">
+          ₹<span th:text="${#numbers.formatDecimal(item.product.price * item.quantity,1,'COMMA',2,'POINT')}"></span>
+        </span>
+        <form th:action="@{'/cart/remove/' + ${item.product.productId}}" method="post">
+          <button class="btn btn-danger btn-sm" type="submit" title="Remove">✕</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="card" style="position:sticky;top:76px;">
+      <div class="cart-summary">
+        <h2 style="margin-bottom:18px;">Order Summary</h2>
+        <div class="summary-row">
+          <span th:text="${cartItems.size()} + ' item(s)'"></span>
+          <span th:text="${unitCount} + ' units'"></span>
+        </div>
+        <div class="summary-total">
+          <span>Total</span>
+          <span>₹<span th:text="${#numbers.formatDecimal(total,1,'COMMA',2,'POINT')}"></span></span>
+        </div>
+        <a class="btn btn-primary btn-full" href="/checkout" style="margin-top:18px;">
+          Proceed to Checkout →
+        </a>
+        <a class="btn btn-ghost btn-full" href="/" style="margin-top:8px;">
+          Continue Shopping
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

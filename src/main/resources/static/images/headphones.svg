@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Wireless Headphones">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <path d="M220 300v-50c0-100 80-170 180-170s180 70 180 170v50" fill="none" stroke="#38bdf8" stroke-width="24"/>
+  <rect x="180" y="250" width="90" height="140" rx="28" fill="#f8fafc"/>
+  <rect x="530" y="250" width="90" height="140" rx="28" fill="#f8fafc"/>
+  <text x="400" y="455" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="36" fill="#e2e8f0">Wireless Headphones</text>
+</svg>

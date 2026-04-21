@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${product != null ? product.name + ' – ShopLite' : 'Product – ShopLite'}"></title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a class="nav-brand" href="/"><span>🛍️</span> ShopLite</a>
+    <div class="nav-links">
+      <a class="nav-link" href="/">Products</a>
+      <a class="nav-link" href="/cart" sec:authorize="hasRole('CUSTOMER')">Cart</a>
+      <a class="nav-link" href="/admin" sec:authorize="hasAnyRole('ADMIN','MANAGER')">Manage</a>
+    </div>
+    <div class="nav-right">
+      <span class="role-badge role-ADMIN" sec:authorize="hasRole('ADMIN')">ADMIN</span>
+      <span class="role-badge role-MANAGER" sec:authorize="hasRole('MANAGER')">MANAGER</span>
+      <span class="role-badge role-CUSTOMER" sec:authorize="hasRole('CUSTOMER')">CUSTOMER</span>
+      <span style="font-size:13px;color:var(--text-muted);" sec:authentication="name"></span>
+      <form th:action="@{/logout}" method="post" style="display:inline;">
+        <button class="btn-logout" type="submit">Sign out</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+<div class="page-wrap main-content">
+  <div style="margin-bottom:20px;">
+    <a class="btn btn-ghost btn-sm" href="/">← Back to Products</a>
+  </div>
+
+  <div th:if="${product == null}" class="empty-state">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">Product not found</div>
+    <a class="btn btn-primary" href="/" style="margin-top:16px;">Browse Products</a>
+  </div>
+
+  <div th:if="${product != null}" class="card" style="padding:32px;">
+    <div class="product-detail-layout">
+      <!-- Image -->
+      <div class="product-detail-img">
+        <img th:if="${product.imageUrl != null and !product.imageUrl.isEmpty()}"
+             th:src="${product.imageUrl}" alt="Product image"/>
+        <span th:unless="${product.imageUrl != null and !product.imageUrl.isEmpty()}">
+          <span th:text="${product.typeIcon}"></span>
+        </span>
+      </div>
+
+      <!-- Info -->
+      <div class="product-detail-info">
+        <div class="detail-meta">
+          <span class="detail-tag" th:text="${product.typeLabel}"></span>
+          <span class="detail-tag"
+                th:classappend="${product.stock == 0 ? 'stock-out' : (product.stock < 3 ? 'stock-low' : 'stock-ok')}"
+                th:text="'Stock: ' + ${product.stock}"></span>
+        </div>
+        <h1 th:text="${product.name}"></h1>
+        <p style="color:var(--text-muted);line-height:1.7;" th:text="${product.description}"></p>
+        <div class="detail-price">₹<span th:text="${#numbers.formatDecimal(product.price,1,'COMMA',2,'POINT')}"></span></div>
+
+        <!-- Customer actions -->
+        <div sec:authorize="hasRole('CUSTOMER')">
+          <div th:if="${product.stock > 0}">
+            <form th:action="@{'/cart/add/' + ${product.productId}}" method="post">
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
+                <div class="qty-ctrl">
+                  <button class="qty-btn" type="button" onclick="changeQty(-1)">−</button>
+                  <span class="qty-val" id="qtyDisplay">1</span>
+                  <button class="qty-btn" type="button"
+                          th:onclick="'changeQty(1,' + ${product.stock} + ')'">+</button>
+                </div>
+                <input type="hidden" name="quantity" id="qtyInput" value="1"/>
+              </div>
+              <button class="btn btn-primary" type="submit" style="min-width:180px;">🛒 Add to Cart</button>
+            </form>
+          </div>
+          <div th:if="${product.stock == 0}">
+            <button class="btn" disabled style="background:var(--surface2);color:var(--text-muted);cursor:not-allowed;">Out of Stock</button>
+          </div>
+        </div>
+
+        <!-- Admin/Manager actions -->
+        <div sec:authorize="hasAnyRole('ADMIN','MANAGER')" style="display:flex;gap:10px;">
+          <a class="btn btn-ghost" href="/admin">⚙️ Manage Catalog</a>
+          <form th:action="@{'/admin/delete/' + ${product.productId}}" method="post"
+                onsubmit="return confirm('Delete this product?')">
+            <button class="btn btn-danger" type="submit">✕ Delete Product</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function changeQty(delta, max) {
+  var display = document.getElementById('qtyDisplay');
+  var input   = document.getElementById('qtyInput');
+  var val = parseInt(display.textContent) + delta;
+  if (val < 1) val = 1;
+  if (max && val > max) val = max;
+  display.textContent = val;
+  input.value = val;
+}
+</script>
+</body>
+</html>

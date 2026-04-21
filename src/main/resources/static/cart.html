@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<body>
+
+<h2>Your Cart</h2>
+
+<div id="cart"></div>
+
+<input id="address" placeholder="Enter Delivery Address"><br><br>
+
+<button onclick="placeOrder()">Place Order</button>
+
+<script>
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+let html = "";
+cart.forEach(p => {
+    html += `<p>${p.name} - ₹${p.price}</p>`;
+});
+
+document.getElementById("cart").innerHTML = html;
+
+function placeOrder() {
+    let address = document.getElementById("address").value;
+
+    if(address === "") {
+        alert("Enter address!");
+        return;
+    }
+
+    cart.forEach(p => {
+        fetch("/products/updateStock/" + p.productId, {
+            method: "PUT"
+        });
+    });
+
+    localStorage.removeItem("cart");
+
+    alert("Order placed to: " + address);
+
+    window.location.href = "success.html";
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Products – ShopLite</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a class="nav-brand" href="/"><span>🛍️</span> ShopLite</a>
+    <div class="nav-links">
+      <a class="nav-link active" href="/">Products</a>
+      <a class="nav-link" href="/cart" sec:authorize="hasRole('CUSTOMER')">
+        Cart
+        <span class="cart-badge" th:if="${cartCount != null and cartCount > 0}" th:text="${cartCount}"></span>
+      </a>
+      <a class="nav-link" href="/orders" sec:authorize="hasRole('CUSTOMER')">Orders</a>
+      <a class="nav-link" href="/admin" sec:authorize="hasAnyRole('ADMIN','MANAGER')">Manage</a>
+    </div>
+    <div class="nav-right">
+      <span class="role-badge"
+            sec:authorize="hasRole('ADMIN')" style="background:#f3f0ff;color:#7c3aed;">ADMIN</span>
+      <span class="role-badge"
+            sec:authorize="hasRole('MANAGER')" style="background:#ecfeff;color:#0891b2;">MANAGER</span>
+      <span class="role-badge"
+            sec:authorize="hasRole('CUSTOMER')" style="background:#eff6ff;color:#2563eb;">CUSTOMER</span>
+      <span style="font-size:13px;color:var(--text-muted);" sec:authentication="name"></span>
+      <form th:action="@{/logout}" method="post" style="display:inline;">
+        <button class="btn-logout" type="submit">Sign out</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+<div class="page-wrap main-content">
+
+  <!-- Page header -->
+  <div class="page-header">
+    <div>
+      <div class="page-title">All Products</div>
+      <div class="page-subtitle" th:text="${products.size()} + ' products available'"></div>
+    </div>
+    <div class="page-header-actions" sec:authorize="hasAnyRole('ADMIN','MANAGER')">
+      <a class="btn btn-primary" href="/admin">⚙️ Manage Catalog</a>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-bar">
+    <input class="search-input" type="text" id="searchInput"
+           placeholder="Search products by name or description…" oninput="filterProducts()"/>
+    <span class="result-count" id="resultCount"
+          th:text="${products.size()} + ' results'"></span>
+  </div>
+
+  <!-- Product grid -->
+  <div class="product-grid" id="productGrid">
+    <div class="card product-card" th:each="product : ${products}"
+         th:attr="data-name=${product.name},data-desc=${product.description}">
+
+      <!-- Image area -->
+      <div class="product-img-wrap">
+        <img th:if="${product.imageUrl != null and !product.imageUrl.isEmpty()}"
+             th:src="${product.imageUrl}" alt="Product image"/>
+        <span class="product-img-placeholder" th:unless="${product.imageUrl != null and !product.imageUrl.isEmpty()}">
+          <span th:text="${product.typeIcon}"></span>
+        </span>
+        <span class="product-type-tag" th:text="${product.typeLabel}"></span>
+        <div class="out-of-stock-overlay" th:if="${product.stock == 0}">
+          <span class="oos-label">Out of Stock</span>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="product-body">
+        <div class="product-name" th:text="${product.name}"></div>
+        <div class="product-desc" th:text="${product.description}"></div>
+        <div class="product-footer">
+          <span class="product-price">₹<span th:text="${#numbers.formatDecimal(product.price,1,'COMMA',2,'POINT')}"></span></span>
+          <span class="stock-pill"
+                th:classappend="${product.stock == 0 ? 'stock-out' : (product.stock < 3 ? 'stock-low' : 'stock-ok')}"
+                th:text="'Stock: ' + ${product.stock}"></span>
+        </div>
+
+        <!-- Customer: qty + add to cart -->
+        <div sec:authorize="hasRole('CUSTOMER')">
+          <div class="qty-row" th:if="${product.stock > 0}">
+            <div class="qty-ctrl">
+              <button class="qty-btn" type="button"
+                      th:onclick="'changeQty(this,-1,' + ${product.productId} + ')'">−</button>
+              <span class="qty-val" th:id="'qty-' + ${product.productId}">1</span>
+              <button class="qty-btn" type="button"
+                      th:onclick="'changeQty(this,1,' + ${product.productId} + ',' + ${product.stock} + ')'">+</button>
+            </div>
+            <form th:action="@{'/cart/add/' + ${product.productId}}" method="post" class="add-btn-wrap">
+              <input type="hidden" name="quantity" th:id="'qtyInput-' + ${product.productId}" value="1"/>
+              <button class="btn btn-primary btn-full" type="submit" style="height:34px;padding:0 12px;font-size:13px;">
+                Add to Cart
+              </button>
+            </form>
+          </div>
+          <div th:if="${product.stock == 0}" style="margin-top:8px;">
+            <button class="btn btn-full" disabled
+                    style="background:var(--surface2);color:var(--text-muted);cursor:not-allowed;height:34px;font-size:13px;">
+              Out of Stock
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin/Manager: view details link -->
+        <div sec:authorize="hasAnyRole('ADMIN','MANAGER')" style="margin-top:8px;">
+          <a class="btn btn-ghost btn-sm btn-full" th:href="@{'/product/' + ${product.productId}}">View Details</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty search state -->
+  <div class="empty-state" id="emptySearch" style="display:none;">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">No products found</div>
+    <div>Try a different search term</div>
+  </div>
+
+</div>
+
+<script>
+function changeQty(btn, delta, productId, maxStock) {
+  var span = document.getElementById('qty-' + productId);
+  var input = document.getElementById('qtyInput-' + productId);
+  var val = parseInt(span.textContent) + delta;
+  if (val < 1) val = 1;
+  if (maxStock && val > maxStock) val = maxStock;
+  span.textContent = val;
+  if (input) input.value = val;
+}
+
+function filterProducts() {
+  var q = document.getElementById('searchInput').value.toLowerCase();
+  var cards = document.querySelectorAll('#productGrid .product-card');
+  var visible = 0;
+  cards.forEach(function(card) {
+    var name = (card.dataset.name || '').toLowerCase();
+    var desc = (card.dataset.desc || '').toLowerCase();
+    var show = name.includes(q) || desc.includes(q);
+    card.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  document.getElementById('resultCount').textContent = visible + ' result' + (visible !== 1 ? 's' : '');
+  document.getElementById('emptySearch').style.display = visible === 0 ? '' : 'none';
+}
+</script>
+</body>
+</html>

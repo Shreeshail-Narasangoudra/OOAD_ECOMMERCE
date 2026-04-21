@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Register - ShopLite</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="card login-card">
+    <div class="card-body">
+      <div class="login-logo">🛍️</div>
+      <div class="login-title">Create Account</div>
+      <div class="login-sub">Sign up as a customer</div>
+
+      <div th:if="${errorMsg}" class="alert alert-error" th:text="${errorMsg}"></div>
+
+      <form th:action="@{/register}" method="post">
+        <div class="form-group">
+          <label class="form-label" for="name">Full Name</label>
+          <input class="form-control" type="text" id="name" name="name" placeholder="Your name" required/>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control" type="email" id="email" name="email" placeholder="you@example.com" required/>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password" minlength="6" placeholder="At least 6 characters" required/>
+        </div>
+
+        <button class="btn btn-primary btn-full" type="submit">Create Account</button>
+      </form>
+
+      <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);text-align:center;">
+        <span style="font-size:13px;color:var(--text-muted);">Already have an account?</span>
+        <a href="/login" style="font-size:13px;font-weight:600;color:var(--primary);margin-left:6px;text-decoration:none;">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

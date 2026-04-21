@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Manage Catalog – ShopLite</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}"/>
+  <style>
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface, #fff);
+      border-radius: 12px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      position: relative;
+    }
+    .modal-box h2 { margin: 0 0 20px; font-size: 1.2rem; }
+    .modal-close {
+      position: absolute;
+      top: 14px; right: 18px;
+      background: none; border: none;
+      font-size: 20px; cursor: pointer;
+      color: var(--text-muted, #888);
+    }
+    .modal-close:hover { color: var(--danger, #e53e3e); }
+    .btn-edit {
+      padding: 5px 14px;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 1px solid var(--primary, #4f46e5);
+      color: var(--primary, #4f46e5);
+      background: transparent;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-edit:hover { background: var(--primary, #4f46e5); color: #fff; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-inner">
+    <a class="nav-brand" href="/"><span>🛍️</span> ShopLite</a>
+    <div class="nav-links">
+      <a class="nav-link" href="/">Products</a>
+      <a class="nav-link active" href="/admin">Manage</a>
+    </div>
+    <div class="nav-right">
+      <span class="role-badge role-ADMIN" sec:authorize="hasRole('ADMIN')">ADMIN</span>
+      <span class="role-badge role-MANAGER" sec:authorize="hasRole('MANAGER')">MANAGER</span>
+      <span style="font-size:13px;color:var(--text-muted);" sec:authentication="name"></span>
+      <form th:action="@{/logout}" method="post" style="display:inline;">
+        <button class="btn-logout" type="submit">Sign out</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+<div class="page-wrap main-content">
+
+  <div th:if="${successMsg}" class="alert alert-success" th:text="${successMsg}"></div>
+  <div th:if="${errorMsg}"   class="alert alert-error"   th:text="${errorMsg}"></div>
+
+  <!-- Tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="showTab('products',this)">📦 Products (<span th:text="${products.size()}"></span>)</button>
+    <button class="tab-btn" onclick="showTab('add',this)">＋ Add Product</button>
+    <button class="tab-btn" sec:authorize="hasRole('ADMIN')" onclick="showTab('users',this)">👥 Users</button>
+  </div>
+
+  <!-- Products tab -->
+  <div id="tab-products">
+    <div class="card" style="overflow:hidden;">
+      <table class="manage-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Type</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="p : ${products}">
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:22px;" th:text="${p.typeIcon}"></span>
+                <div>
+                  <div style="font-weight:600;" th:text="${p.name}"></div>
+                  <div style="font-size:12px;color:var(--text-muted);max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+                       th:text="${p.description}"></div>
+                </div>
+              </div>
+            </td>
+            <td><span class="detail-tag" th:text="${p.typeLabel}"></span></td>
+            <td style="font-weight:600;">₹<span th:text="${#numbers.formatDecimal(p.price,1,'COMMA',2,'POINT')}"></span></td>
+            <td>
+              <span class="stock-pill"
+                    th:classappend="${p.stock == 0 ? 'stock-out' : (p.stock < 3 ? 'stock-low' : 'stock-ok')}"
+                    th:text="${p.stock}"></span>
+            </td>
+            <td style="text-align:right;">
+              <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <a class="btn btn-ghost btn-sm" th:href="@{'/product/' + ${p.productId}}">View</a>
+                <button class="btn-edit"
+                        th:attr="onclick=|openEdit(${p.productId},
+                          this.dataset.name,
+                          this.dataset.desc,
+                          ${p.price},
+                          ${p.stock},
+                          this.dataset.img)|"
+                        th:data-name="${p.name}"
+                        th:data-desc="${p.description}"
+                        th:data-img="${p.imageUrl != null ? p.imageUrl : ''}">
+                  ✏ Edit
+                </button>
+                <form th:action="@{'/admin/delete/' + ${p.productId}}" method="post"
+                      onsubmit="return confirm('Delete this product?')">
+                  <button class="btn btn-danger btn-sm" type="submit">✕ Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div th:if="${products.size() == 0}" class="empty-state">
+        <div class="empty-icon">📦</div>
+        <div class="empty-title">No products yet</div>
+        <div>Use the "Add Product" tab to create one</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add product tab -->
+  <div id="tab-add" style="display:none;">
+    <div class="card card-body add-product-form">
+      <h2 style="margin-bottom:20px;">Add New Product</h2>
+      <form th:action="@{/admin/add}" method="post">
+        <div class="form-group">
+          <label class="form-label">Product Name</label>
+          <input class="form-control" type="text" name="name" placeholder="e.g. Mechanical Keyboard" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" name="description" rows="3"
+                    placeholder="Brief product description…" style="resize:vertical;"></textarea>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="form-group">
+            <label class="form-label">Price (₹)</label>
+            <input class="form-control" type="number" name="price" placeholder="9999" min="0" step="0.01" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Stock</label>
+            <input class="form-control" type="number" name="stock" placeholder="10" min="0" step="1" required/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Image URL</label>
+          <input class="form-control" type="text" name="imageUrl" placeholder="e.g. /images/keyboard.jpg"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Weight (kg)</label>
+          <input class="form-control" type="number" name="weightKg" placeholder="0.5" step="0.01" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dimensions</label>
+          <input class="form-control" type="text" name="dimensions" placeholder="e.g. 30cm x 12cm x 4cm"/>
+        </div>
+        <button class="btn btn-primary" type="submit">Add Product</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Users tab (Admin only) -->
+  <div id="tab-users" style="display:none;" sec:authorize="hasRole('ADMIN')">
+    <div class="card card-body" style="margin-bottom:16px;">
+      <h2 style="margin-bottom:16px;">Add User</h2>
+      <form th:action="@{/admin/users/add}" method="post">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Name</label>
+            <input class="form-control" type="text" name="name" placeholder="User name" required/>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Email</label>
+            <input class="form-control" type="email" name="email" placeholder="user@example.com" required/>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Password</label>
+            <input class="form-control" type="password" name="password" placeholder="At least 6 characters" minlength="6" required/>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Role</label>
+            <select class="form-control" name="role" required>
+              <option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.name()}"></option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="margin-top:14px;">Add User</button>
+      </form>
+    </div>
+
+    <div class="card" style="overflow:hidden;">
+      <div th:each="u : ${users}" class="user-row">
+        <div class="avatar" th:classappend="'avatar-' + ${u.role}" th:text="${u.initial}"></div>
+        <div style="flex:1;">
+          <div style="font-weight:600;" th:text="${u.nameSafe}"></div>
+          <div style="font-size:12px;color:var(--text-muted);" th:text="${u.email}"></div>
+        </div>
+        <span class="role-badge" th:classappend="'role-' + ${u.role}" th:text="${u.role}"></span>
+            <form th:if="${!#strings.equalsIgnoreCase(u.email, currentUserEmail)
+                  and !(u.role.name() == 'ADMIN' and adminCount <= 1)
+                  and !(u.role.name() == 'MANAGER' and managerCount <= 1)}"
+            th:action="@{'/admin/users/delete/' + ${u.userId}}" method="post"
+            onsubmit="return confirm('Delete this user?')">
+          <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+        </form>
+          <span th:if="${#strings.equalsIgnoreCase(u.email, currentUserEmail)}"
+            style="font-size:12px;color:var(--text-muted);">Current user</span>
+          <span th:if="${u.role.name() == 'ADMIN' and adminCount <= 1 and !#strings.equalsIgnoreCase(u.email, currentUserEmail)}"
+            style="font-size:12px;color:var(--text-muted);">Last admin</span>
+            <span th:if="${u.role.name() == 'MANAGER' and managerCount <= 1 and !#strings.equalsIgnoreCase(u.email, currentUserEmail)}"
+              style="font-size:12px;color:var(--text-muted);">Last manager</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeEdit()">✕</button>
+    <h2>✏ Edit Product</h2>
+    <form id="editForm" method="post">
+      <div class="form-group">
+        <label class="form-label">Product Name</label>
+        <input class="form-control" type="text" id="edit-name" name="name" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" id="edit-description" name="description" rows="3" style="resize:vertical;"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Price (₹)</label>
+          <input class="form-control" type="number" id="edit-price" name="price" min="0" step="0.01" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Stock</label>
+          <input class="form-control" type="number" id="edit-stock" name="stock" min="0" step="1" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Image URL</label>
+        <input class="form-control" type="text" id="edit-imageUrl" name="imageUrl" placeholder="/images/product.jpg"/>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:8px;">
+        <button class="btn btn-primary" type="submit">Save Changes</button>
+        <button class="btn btn-ghost" type="button" onclick="closeEdit()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function showTab(name, btn) {
+  ['products','add','users'].forEach(function(t) {
+    var el = document.getElementById('tab-' + t);
+    if (el) el.style.display = 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  var target = document.getElementById('tab-' + name);
+  if (target) target.style.display = '';
+  btn.classList.add('active');
+}
+
+function openEdit(id, name, description, price, stock, imageUrl) {
+  document.getElementById('editForm').action = '/admin/edit/' + id;
+  document.getElementById('edit-name').value = name || '';
+  document.getElementById('edit-description').value = description || '';
+  document.getElementById('edit-price').value = price || '';
+  document.getElementById('edit-stock').value = stock || '';
+  document.getElementById('edit-imageUrl').value = imageUrl || '';
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEdit() {
+  document.getElementById('editModal').classList.remove('open');
+}
+
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeEdit();
+});
+</script>
+</body>
+</html>
